@@ -22,8 +22,8 @@ function onVRows(el){el.querySelectorAll('[data-vkey]').forEach(n=>{n.onclick=()
 function groupConfigurations(rows){const grouped=new Map();for(const v of rows){const k=JSON.stringify(v.slots.map(x=>x.choices));if(!grouped.has(k))grouped.set(k,[]);grouped.get(k).push(v)}return [...grouped.values()]}
 function canonicalFamily(v){return SELECT_DATA.canonicalFamily?.[v.key]??v.familyIndex}
 function groupFamilies(rows){const grouped=new Map();for(const v of rows){const k=canonicalFamily(v);if(!grouped.has(k))grouped.set(k,[]);grouped.get(k).push(v)}return [...grouped.values()]}
-function openFamilyVariant(key,origin,trigger){const v=VROWS.find(x=>x.key===key);if(!v)return;vOriginAllConfigs=$('detail').querySelector('.family-variants')?.dataset.allConfigs==='true';vOriginScroll=$('detail').scrollTop;vOriginTab=$('detail').dataset.detailTab||'overview';vOriginScope=detailScope;vOriginKey=trigger?.id==='best-variant'?'best-variant':key;closeBuildDetail();vOriginFamily=origin;vSelected=key;renderVDetail(v);openDetail($('vdetail'))}
-function vSelect(k){vOriginFamily=null;vOriginScope=false;vOriginKey=null;vSelected=k;drawVariants();openDetail($('vdetail'))}
+function openFamilyVariant(key,origin,trigger){const v=VROWS.find(x=>x.key===key);if(!v)return;window.AssemblyDetailNav?.fromFamily(key,origin);vOriginAllConfigs=$('detail').querySelector('.family-variants')?.dataset.allConfigs==='true';vOriginScroll=$('detail').scrollTop;vOriginTab=$('detail').dataset.detailTab||'overview';vOriginScope=detailScope;vOriginKey=trigger?.id==='best-variant'?'best-variant':key;closeBuildDetail();vOriginFamily=origin;vSelected=key;renderVDetail(v);openDetail($('vdetail'))}
+function vSelect(k){window.AssemblyDetailNav?.fromPlot(k);vOriginFamily=null;vOriginScope=false;vOriginKey=null;vSelected=k;drawVariants();openDetail($('vdetail'))}
 const vvalue=(v,key)=>key==='Weight'?v.physical?.Weight:SELECT_DATA.individual[v.key]?.raw[metricIndex.get(key)];
 function vrange(key){const vals=VROWS.filter(v=>v.physical).map(v=>vvalue(v,key)).filter(Number.isFinite);return vals.length?[Math.min(...vals),Math.max(...vals)]:[0,1]}
 function drawVariants(){
@@ -49,6 +49,7 @@ function drawVariants(){
  if(vSelected){const v=rows.find(v=>v.key===vSelected);if(v)renderVDetail(v);else{vSelected=null;hideDetail($('vdetail'))}}
 }
 function renderVDetail(v){
+ window.AssemblyDetailNav?.startVariant(v.key);
  const dialog=$('vdetail'),upperPrevious=upperDetail.snapshot(dialog,v.key),oldTab=upperPrevious?.tab||null;dialog.dataset.variant=v.key;
  const physical=v.physical,observed=v.observed,screen=v.observedOCR;
  const movementRecords=(SELECT_DATA.families[canonicalFamily(v)]?.variantDifferences||[]).filter(x=>x.variantKeys.includes(v.key));
@@ -78,7 +79,7 @@ function renderVDetail(v){
  const name=slot.choices[0], p=SELECT_DATA.partCatalog[name];if(!p)return '';
  return '<section class="part-spec"><h4>'+esc(VSL[i])+'　'+esc(name)+'</h4><div class="part-grid">'+Object.entries(p).filter(([k])=>partLabels[k]).map(([k,value])=>'<div><small>'+esc(partLabels[k])+'</small><b>'+esc(rawFormat(value))+'</b></div>').join('')+'</div></section>'
  }).join('');$('vdetail').append(more);
- bindDetailTags($('vdetail'));$('close-vdetail').onclick=closeVariantDetail;organizeDetail($('vdetail'),'variant',oldTab);upperDetail.attach(dialog,v,upperPrevious);AssemblyMedia.attach(dialog,v,'variant');
+ bindDetailTags($('vdetail'));$('close-vdetail').onclick=closeVariantDetail;organizeDetail($('vdetail'),'variant',oldTab);upperDetail.attach(dialog,v,upperPrevious);AssemblyMedia.attach(dialog,v,'variant');window.AssemblyDetailNav?.mount(dialog,'variant');
 }
 function initVariants(){
  const opts=VAX.map(([k,n])=>'<option value="'+k+'">'+n+'</option>').join('')+'<optgroup label="構築値"><option value="Weight">総重量</option></optgroup>';$('vx').innerHTML=opts;$('vy').innerHTML=opts;$('vx').value='Boost';$('vy').value='EHPK';

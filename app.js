@@ -115,7 +115,7 @@ function results(){
  }).join('');bindBuilds($('results'));
 }
 function bindBuilds(node){node.querySelectorAll('[data-build]').forEach(el=>{
- const open=()=>selectBuild(+el.dataset.build,node.id==='vlist');
+ const open=()=>selectBuild(+el.dataset.build,node.id==='vlist',node);
  el.addEventListener('click',open);
  el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}});
 })}
@@ -167,7 +167,7 @@ function drawPlots(){
  $('table').innerHTML=rows.map(b=>'<button class="listrow" data-build="'+b.index+'"><span><i style="color:'+color(b)+'">●</i> '+esc(b.title)+'</span><span>'+esc(category(b))+' / '+esc(shapeInfo(b.research.tactics).name)+' / '+era[b.era]+'</span></button>').join('')||'<p class="muted">該当なし</p>';
  bindBuilds($('scatter'));bindBuilds($('table'));
 }
-function selectBuild(id,fromMachineList=false){selected=id;detailScope=fromMachineList;renderDetail(true);if(!$('explore').hidden)drawPlots()}
+function selectBuild(id,fromMachineList=false,navSource=null){window.AssemblyDetailNav?.startFamily(id,navSource,fromMachineList);selected=id;detailScope=fromMachineList;renderDetail(true);if(!$('explore').hidden)drawPlots()}
 // Tactical profile shape is independent of equipment and performance.
 function shapeInfo(vec){const v=vec.filter(valid);if(v.length<10)return {name:'未評価',mean:null,sd:null};const mean=v.reduce((a,b)=>a+b,0)/v.length,sd=Math.sqrt(v.reduce((a,b)=>a+(b-mean)**2,0)/v.length);return {name:sd>=1.35?'尖った形':sd>=.85?'やや特化':mean>=2.5?'広い均衡型':'偏り小',mean,sd}}
 function radar(defs,vec){
@@ -189,12 +189,14 @@ function neighbors(b){return BUILDS.filter(x=>x.index!==b.index).map(x=>{let sum
 function renderDetail(scroll){
  const b=BUILDS.find(x=>x.index===selected);if(!b)return;
  const detail=$('detail'),previousTab=detail.dataset.family===String(b.index)?detail.dataset.detailTab:null;detail.dataset.family=String(b.index);
- const r=b.research,tagBrowsing=!$('variants').hidden&&detailScope;
- const queryInPlot=!$('explore').hidden&&$('search').value.trim();
+ // The bookmark shelf is its own collection; do not narrow it with the view behind it.
+ const shelf=!!window.AssemblyBookmarks?.context?.(),diagnosing=!shelf&&!$('diagnose').hidden;
+ const r=b.research,tagBrowsing=!shelf&&!$('variants').hidden&&detailScope;
+ const queryInPlot=!shelf&&!$('explore').hidden&&$('search').value.trim();
  const plotMatches=queryInPlot?VARIANT_DATA.variants.filter(v=>canonicalFamily(v)===b.index&&assemblySearch.rowMatches(v,queryInPlot)):null;
  const matching=tagBrowsing?VARIANT_DATA.variants.filter(v=>canonicalFamily(v)===b.index&&vrelevant(v)):plotMatches?.length?plotMatches:null;
  const matchKeys=matching?new Set(matching.map(v=>v.key)):null;
- const m=$('diagnose').hidden?null:fit(matchKeys?{...b,includeHistorical:true,research:{...r,variants:r.variants.filter(v=>matchKeys.has(v.key))}}:b,style,skills,current().w),individualFit=intentNow().active||style.slice(TACTICAL_N).some((v,i)=>valid(v)&&!(i===0&&v===2))||skills.some(v=>valid(v)&&v>0);
+ const m=!diagnosing?null:fit(matchKeys?{...b,includeHistorical:true,research:{...r,variants:r.variants.filter(v=>matchKeys.has(v.key))}}:b,style,skills,current().w),individualFit=intentNow().active||style.slice(TACTICAL_N).some((v,i)=>valid(v)&&!(i===0&&v===2))||skills.some(v=>valid(v)&&v>0);
  const formatMetric=(m,v)=>Number.isFinite(v)?v.toLocaleString('ja-JP',{maximumFractionDigits:3})+(m.unit?' '+m.unit:''):'—';
  const rangeRows=PM.filter((x,i)=>r.bounds[i]!==null).map(x=>{const i=PM.indexOf(x),bounds=r.bounds[i],lo=formatMetric(x,bounds[0]),hi=formatMetric(x,bounds[1]),val=m?.variant.raw[i];
  return '<div class="metric-range"><span title="'+esc(x.desc)+'">'+esc(x.label)+'</span><b>'+(Number.isFinite(val)?esc(formatMetric(x,val))+(lo!==hi?' <small class="muted">'+esc('範囲 '+lo+'〜'+hi)+'</small>':''):esc(lo===hi?lo:lo+'〜'+hi))+'</b></div>'}).join('');
@@ -215,7 +217,7 @@ function renderDetail(scroll){
  '<details><summary>類似アセン</summary>'+neighbors(b).map(({x})=>'<button class="listrow" data-build="'+x.index+'"><span>'+esc(x.title)+'</span></button>').join('')+'</details>'+
  tagDetails(tagIndex.familyTags.get(b.index),r.allBinaryOptions||r.binaryOptions)+
  '<details><summary>参考資料</summary></details>';
- const variants=matching||VARIANT_DATA.variants.filter(v=>canonicalFamily(v)===b.index&&($('diagnose').hidden||!hasNumeric(diagnoseRanges)||eligibleNumericVariants(b).some(x=>x.key===v.key)));
+ const variants=matching||VARIANT_DATA.variants.filter(v=>canonicalFamily(v)===b.index&&(!diagnosing||!hasNumeric(diagnoseRanges)||eligibleNumericVariants(b).some(x=>x.key===v.key)));
  if(variants.length){
   const visible=groupConfigurations(variants),visibleKeys=new Set(variants.map(v=>v.key));
   const every=groupConfigurations(VARIANT_DATA.variants.filter(v=>canonicalFamily(v)===b.index&&(!tagBrowsing||vseason(v))));
@@ -238,7 +240,7 @@ function renderDetail(scroll){
   showConfigs(false);$('detail').append(el);
  }
  if(m&&$('best-variant'))$('best-variant').onclick=()=>openFamilyVariant(m.variant.key,b.index,$('best-variant'));
- $('closeDetail').onclick=closeBuildDetail;bindBuilds($('detail'));bindDetailTags($('detail'));organizeDetail($('detail'),'family',previousTab);AssemblyMedia.attach(detail,variants.find(v=>v.key===m?.variant?.key)||variants[0],'family');if(scroll)openDetail($('detail'));
+ $('closeDetail').onclick=closeBuildDetail;bindBuilds($('detail'));bindDetailTags($('detail'));organizeDetail($('detail'),'family',previousTab);AssemblyMedia.attach(detail,variants.find(v=>v.key===m?.variant?.key)||variants[0],'family');if(scroll)openDetail($('detail'));window.AssemblyDetailNav?.mount(detail,'family');
 }
 $('dimensions').innerHTML='<div class="dimgrid">'+ALL.map((a,i)=>'<div><b>'+(i+1)+' '+esc(a[0])+'</b><div class="muted">'+esc(a[1])+'</div></div>').join('')+'</div>';
 

@@ -1,0 +1,21 @@
+/* One compact pager; arrows always keep their position, including at either end. */
+.detail-header .detail-switcher{display:flex;align-items:center;justify-content:center;gap:4px;min-width:0;color:var(--muted)}
+.detail-switcher .detail-step-position{min-width:8.3em;text-align:center;line-height:1.25;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.detail-switcher button{display:inline-grid;place-items:center;width:44px;height:44px;flex:none;border:0;background:transparent;color:var(--text);padding:0;border-radius:3px}
+.detail-switcher button:not(:disabled):hover,.detail-switcher button:focus-visible{background:#303030;color:#fff}
+.detail-switcher button:focus-visible{outline:2px solid currentColor;outline-offset:-3px}
+.detail-switcher button:disabled{color:#636363;cursor:default}
+.detail-switcher svg{display:block;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.detail-header h2[tabindex="-1"]:focus:not(:focus-visible),.detail-header h2.detail-touch-title:focus{outline:none}
+/* Share the tab row when there is room. Below this, preserve full touch targets. */
+@media(min-width:550px){
+ .detail-header:has(>.detail-switcher){display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:16px;align-items:center}
+ .detail-header:has(>.detail-switcher)>.panelhead{grid-column:1/-1}
+ .detail-header>.detail-switcher{grid-column:2;grid-row:2;align-self:end;margin-bottom:9px}
+ .detail-header:has(>.detail-switcher)>.detail-nav{grid-column:1;grid-row:2;min-width:0}
+}
+@media(max-width:549px){
+ .detail-header>.detail-switcher{height:44px;border-bottom:1px solid var(--line)}
+ .detail-header>.detail-switcher+.detail-nav{padding-top:0;margin-top:0}
+ .detail:has(.detail-switcher){scroll-padding-top:174px}
+}
