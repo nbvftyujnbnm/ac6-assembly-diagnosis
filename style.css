@@ -502,7 +502,7 @@ dialog.detail .variant-play{margin:12px 0;line-height:1.6;overflow-wrap:anywhere
 .diag-preview-inverse .diag-inverse-metric{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .diag-preview-inverse .diag-inverse-label{flex:none}
 
-/* Selected assembly media: opening a photo is the only external image request. */
+/* Selected assembly media: only the visible detail requests its photo. */
 .assembly-media{margin:8px 0 12px;min-width:0}
 .assembly-media details{border:0;border-top:1px solid var(--line,#3b3b3b);border-radius:0;margin:0;padding:0;background:transparent}
 .assembly-media summary{font-weight:650;cursor:pointer}

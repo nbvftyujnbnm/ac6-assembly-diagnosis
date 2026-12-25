@@ -1,5 +1,5 @@
 'use strict';
-// Viewer-requested external images; a family guide is never silently inherited by a variant.
+// Only the visible, selected detail loads its image; never fetch an image for the list.
 const AssemblyMedia = (() => {
   const el=(tag,cls,text)=>{const n=document.createElement(tag); if(cls)n.className=cls; if(text)n.textContent=text;return n;};
   const valid=(raw,kind)=>{
@@ -39,35 +39,67 @@ const AssemblyMedia = (() => {
     box.addEventListener('click',e=>{if(e.target!==box)return;const r=box.getBoundingClientRect();if(e.clientX<r.left||e.clientY<r.top||e.clientX>r.right||e.clientY>r.bottom)box.close()});
     box.showModal();img.src=src;
   }
-  function photo(v,kind){
+  const displayed=new WeakMap();
+  function photo(v,kind,dialog){
+
     const src=valid(v.image,'image'),article=valid(v.article,'article');
     if(!src||!article)return null;
     const title=vFamilyTitle(v)+'／'+vVariantName(v),d=el('details','assembly-photo'),summary=el('summary','','機体画像');
     if(kind==='family')summary.append(el('span','media-type',vVariantName(v)));
     d.dataset.photoKey=v.key;d.append(summary);
-    d.addEventListener('toggle',()=>{
-      if(!d.open||d.querySelector('figure'))return;
+    let observer=null,failed=false;
+    const stop=()=>{observer?.disconnect();observer=null;};
+    function visible(){
+      const page=d.closest('[data-detail-page="overview"]');
+      if(!d.isConnected||!dialog.open||dialog.hidden||!page||page.hidden||!d.open)return false;
+      const r=summary.getBoundingClientRect(),bounds=dialog.getBoundingClientRect();
+      return r.width>0&&r.height>0&&r.bottom>Math.max(0,bounds.top)&&r.top<Math.min(innerHeight,bounds.bottom)&&r.right>Math.max(0,bounds.left)&&r.left<Math.min(innerWidth,bounds.right);
+    }
+    function load(){
+      if(!visible()||d.querySelector('figure'))return;
+      stop();failed=false;
       const fig=el('figure'),img=el('img','assembly-thumb'),button=el('button','photo-expand'),caption=el('figcaption','photo-caption'),status=el('span','photo-status','読み込み中…');
       status.setAttribute('role','status');button.type='button';button.disabled=true;button.hidden=true;button.setAttribute('aria-label',title+'の画像を拡大');
       img.alt=title+'のガレージ画面';img.decoding='async';img.referrerPolicy='no-referrer';
       img.addEventListener('load',()=>{button.disabled=false;button.hidden=false;status.remove();},{once:true});
-      img.addEventListener('error',()=>{button.remove();status.textContent='画像を読み込めませんでした。';},{once:true});
+      img.addEventListener('error',()=>{failed=true;button.remove();status.textContent='画像を読み込めませんでした。';},{once:true});
       const zoom=el('span','photo-zoom-mark','⤢');zoom.setAttribute('aria-hidden','true');button.append(img,zoom);button.onclick=()=>showLarge(button,src,article,title);
       caption.append(link(article,'掲載元：td155'),link(src,'原寸で開く'));
       fig.append(status,button,caption);d.append(fig);img.src=src;
+    }
+    function watch(){
+      if(observer||d.querySelector('figure'))return;
+      // A guide link may open directly on references; load only when its overview is visible.
+      if(typeof IntersectionObserver==='function'){
+        observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting))load();},{threshold:0});
+        observer.observe(summary);
+      }else{
+        observer=new MutationObserver(load);
+        observer.observe(dialog,{subtree:true,attributes:true,attributeFilter:['open','hidden']});
+      }
+    }
+    d.addEventListener('toggle',()=>{
+      if(!d.open&&failed){d.querySelector('figure')?.remove();failed=false;watch();}
+      if(d.open){watch();load();}
     });
-    return d;
+    d.open=true;
+    return {d,stop,watch};
   }
   function attach(dialog,v,kind){
-    if(!v)return;
+    const old=displayed.get(dialog);
+    const release=()=>{old?.pics.stop();displayed.delete(dialog);};
+    if(!v){release();return;}
     LearningGuide.attach(dialog,v,kind);
-    const p=dialog.querySelector('[data-detail-page="overview"]');if(!p)return;
+    const p=dialog.querySelector('[data-detail-page="overview"]');if(!p){release();return;}
     p.querySelector(':scope > .assembly-media')?.remove();
+    // Preserve a manually collapsed or already loaded photo during same-detail re-renders.
+    if(old&&dialog.open&&old.key===v.key&&old.kind===kind){p.prepend(old.wrap);old.pics.watch();return;}
+    release();
+    const pics=photo(v,kind,dialog);if(!pics)return;
     const wrap=el('section','assembly-media');wrap.setAttribute('aria-label','機体画像');wrap.dataset.mediaVariant=v.key;
-    const pics=photo(v,kind);
-    if(!pics)return;wrap.append(pics);
-    const anchor=kind==='family'?p.querySelector(':scope > .overview-brief'):p.querySelector(':scope > .variant-atglance');
-    if(anchor)anchor.after(wrap);else p.prepend(wrap);
+    wrap.append(pics.d);p.prepend(wrap);
+    displayed.set(dialog,{key:v.key,kind,wrap,pics});
+    pics.watch();
   }
   return {attach,valid};
 })();
