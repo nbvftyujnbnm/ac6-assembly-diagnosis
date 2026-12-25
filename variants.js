@@ -86,3 +86,16 @@ function initVariants(){
  ['vs-search','vs-state','vs-season','vx','vy'].forEach(k=>$(k).addEventListener(k==='vs-search'?'input':'change',()=>{if(k.startsWith('vs-'))$('vlist').scrollTop=0;drawVariants()}));
 }
 initVariants();
+
+// A shared nickname search opens the same catalogue and filtering path as typing.
+// Existing per-machine guide links take precedence. Never change saved answers.
+document.addEventListener('DOMContentLoaded',()=>{
+ if(location.hash)return;
+ const query=new URLSearchParams(location.search);
+ const text=(query.get('q')||'').trim().slice(0,240);
+ if(!text)return;
+ const season=query.get('season');
+ if(season==='all'||season==='15'||season==='S16/17')$('vs-season').value=season;
+ $('vs-search').value=text;
+ document.querySelector('nav [data-view="variants"]').click();
+});

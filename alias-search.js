@@ -1,105 +1,194 @@
 'use strict';
-function buildAssemblySearch(rows, builds, names, selection, aliases){
- const normal=v=>String(v??'').normalize('NFKC').toLowerCase().replace(/[ぁ-ゖ]/g,c=>String.fromCharCode(c.charCodeAt(0)+96)).replace(/[‐‑‒–—―−]/g,'-').trim();
- const flat=v=>normal(v).replace(/[\s._:／/・()（）,、\-]/g,'');
- const rowKeyIndex=new Map(), partRows=new Map(), termRows=new Map(), partTerms=new Map(), familyTitles=new Map(), cfgRows=new Map();
+function buildAssemblySearch(rows,builds,names,selection,aliases,extraBuilds=[],extraParts={}){
+ // Search on physical, published configurations, not on opponents mentioned in guide text.
+ const normal=v=>String(v??'').normalize('NFKC').toLowerCase()
+  .replace(/[ぁ-ゖ]/g,c=>String.fromCharCode(c.charCodeAt(0)+96))
+  .replace(/[‐‑‒–—―−]/g,'-').replace(/([a-z\d])ー(?=[a-z\d])/g,'$1-').trim();
+ // Dr.X and DrX denote the same label; 1.6秒盾 must NOT become 16秒盾.
+ const flat=v=>normal(v).replace(/\./g,(s,i,x)=>/\d/.test(x[i-1]||'')&&/\d/.test(x[i+1]||'')?'.':'')
+  .replace(/[\s_:／/・()（）,、\-]/g,'');
  const canon=v=>selection.canonicalFamily?.[v.key]??v.familyIndex;
- const familyMap=new Map(builds.map(b=>[b.index,b]));
- const add=(m,k,value)=>{if(!k)return;if(!m.has(k))m.set(k,new Set());m.get(k).add(value)};
- const union=(m,key,values)=>{for(const v of values)add(m,key,v)};
- const fields=[], inputs=[];
+ const familiesById=new Map(builds.map(b=>[b.index,b]));
+ const partRows=new Map(),partTerms=new Map(),terms=new Map(),titles=new Map(),configs=new Map(),rowKeys=new Map();
+ const fields=[],inputs=[],spacedNames=new Set(),legWords=new Set(),machineWords=new Set(),weapons=new Set(),empty=new Set();
+ function setAt(map,key){if(!map.has(key))map.set(key,new Set());return map.get(key)}
+ function add(map,key,value){if(key)setAt(map,key).add(value)}
+ function lex(label){const k=flat(label);if(k&&/\s/.test(normal(label)))spacedNames.add(k);return k}
  for(const [i,row] of rows.entries()){
-  const f=canon(row), b=familyMap.get(f), slots=row.slots.map(x=>x.choices?.[0]||''), vname=names.names[row.key],cat=b?.category==='中二（中量二脚）'?'中二':b?.category||'';
-  rowKeyIndex.set(normal(row.key),i);add(familyTitles,flat(b?.title),i);
-  add(cfgRows,flat(vname?.name),i);
-  for(const n of new Set(slots)){if(n&&n!=='NOT EQUIPPED')add(partRows,n,i)}
-  const heading=b?.title||row.familyTitle||'', mainHeading=heading.split(/[（(]/)[0];
-  const fallbackHeading=[0,1,11,20,35,41,44,46,52,61,63,69,70,78,107].includes(f)?mainHeading:heading;
-  fields[i]=[flat(fallbackHeading),flat(cat),flat(vname?.name),flat(row.key),...slots.map(flat),...(vname?.weapons||[]).map(flat)];
-  inputs[i]={i,key:row.key,f,slots,cat,representative:vname?.representative};
+  const f=canon(row),b=familiesById.get(f),slots=row.slots.map(s=>s.choices?.[0]||'');
+  const cfg=names.names[row.key],cat=b?.category==='中二（中量二脚）'?'中二':b?.category||'';
+  rowKeys.set(normal(row.key),i);add(titles,lex(b?.title),i);add(configs,lex(cfg?.name),i);
+  for(const p of new Set(slots))if(p&&p!=='NOT EQUIPPED')add(partRows,p,i);
+  for(const p of slots.slice(0,4))if(p&&p!=='NOT EQUIPPED')weapons.add(p);
+  const heading=b?.title||row.familyTitle||'';
+  // Parenthetical "…など／…含む" examples describe only some sibling configurations.
+  // They are available via their source-checked rules rather than broad text matching.
+  const name=[0,1,11,20,35,41,44,46,52,61,63,69,70,78,107].includes(f)?heading.split(/[（(]/)[0]:heading;
+  fields[i]=[flat(name),flat(cat),flat(cfg?.name),...slots.map(flat),...(cfg?.weapons||[]).map(flat)].filter(Boolean);
+  inputs[i]={i,f,key:row.key,slots,cat,representative:cfg?.representative};
  }
- function registerPart(term,p){
-  const t=flat(term);if(!t||!partRows.has(p))return;
-  add(partTerms,t,p);union(termRows,t,partRows.get(p));
+ function register(label,p){
+  const k=lex(label);if(!k)return;
+  const rs=setAt(terms,k);
+  if(!partRows.has(p))return;
+  add(partTerms,k,p);
+  for(const i of partRows.get(p))rs.add(i);
  }
  for(const p of partRows.keys()){
-  registerPart(p,p);const split=p.split(/\s+/);
-  if(split.length>1){registerPart(split.slice(1).join(' '),p);registerPart(split[0].replace(/:$/,''),p)}
-  if(p.includes('/')&&!p.includes(' '))registerPart(p.split('/')[0],p);
-  if(names.weaponAliases[p])registerPart(names.weaponAliases[p],p);
-  for(const t of aliases.parts[p]||[])registerPart(t,p);
+  register(p,p);const bits=p.split(/\s+/);
+  if(bits.length>1){register(bits.slice(1).join(' '),p);register(bits[0].replace(/:$/,''),p)}
+  if(p.includes('/')&&!p.includes(' '))register(p.split('/')[0],p);
+  if(names.weaponAliases[p])register(names.weaponAliases[p],p);
+  const removed=new Set((extraParts.remove?.[p]||[]).map(flat));
+  for(const a of aliases.parts[p]||[])if(!removed.has(flat(a)))register(a,p);
  }
- for(const [t,ps] of Object.entries(aliases.classes)){if(!termRows.has(flat(t)))termRows.set(flat(t),new Set());for(const p of ps)registerPart(t,p)}
- for(const [category,terms] of Object.entries(aliases.legs))for(const input of inputs)if(input.cat===category)for(const t of terms)add(termRows,flat(t),input.i);
- for(const rule of aliases.builds)for(const x of inputs){
-  if(rule.families&&!rule.families.includes(x.f))continue;
-  if(rule.representatives&&!rule.representatives.includes(x.representative))continue;
-  if(rule.has&&!rule.has.every(p=>x.slots.includes(p)))continue;
-  if(rule.count&&x.slots.slice(0,4).filter(p=>p===rule.count[0]).length<rule.count[1])continue;
-  for(const t of rule.names)add(termRows,flat(t),x.i);
+ for(const [p,labels] of Object.entries(extraParts.parts||{}))for(const a of labels)register(a,p);
+ for(const dict of [aliases.classes||{},extraParts.classes||{}])for(const [label,ps] of Object.entries(dict)){
+  setAt(terms,lex(label)); // Recognized but absent is not unrecognized.
+  for(const p of ps)register(label,p);
  }
- // A question-mark caption is findable verbatim, not a synonym of the unqualified machine.
+ for(const [cat,labels] of Object.entries(aliases.legs||{}))for(const label of labels){
+  const written=new Set([label]);
+  // Only rewrite numbers in known leg-class words, not arbitrary parts or machine names.
+  for(const [jp,n] of [['二','2'],['四','4']])if(label.includes(jp))written.add(label.replace(jp,n));
+  for(const word of written){const key=lex(word),rs=setAt(terms,key);legWords.add(key);for(const x of inputs)if(x.cat===cat)rs.add(x.i)}
+ }
+ // Generic leg names are exact unions of the catalog categories, never stray fragments of a title.
+ for(const [labels,categories] of [
+  [['タンク','タンク脚'],['軽タン','ガチタン','ホバタン']],
+  [['四脚','4脚','四足','4足'],['軽四','中量四脚','重四']],
+  [['二脚','2脚'],['軽量二脚','中二','重量二脚']],
+  [['逆関節','逆脚','逆足'],['軽逆','中逆','重逆']]
+ ])for(const label of labels){
+  const k=lex(label),rs=setAt(terms,k);legWords.add(k);for(const x of inputs)if(categories.includes(x.cat))rs.add(x.i);
+ }
+ // An attested build name may itself have a leg qualifier: 「カニ タンク」 is the named
+ // tank, not a request for a tank that also belongs to the lightweight 「カニ」 nickname.
+ const buildSpellings=n=>[...new Set([n,n.replace(/([軽中重])([二四])/g,(_,x,d)=>x+(d==='二'?'2':'4')),n.replace(/([軽中重])([24])/g,(_,x,d)=>x+(d==='2'?'二':'四'))])];
+ const replacements=new Set(extraBuilds.flatMap(r=>r.names.flatMap(buildSpellings).map(flat)));
+ function apply(rule,old){
+  const keys=[...new Set(rule.names.flatMap(buildSpellings).map(lex))].filter(k=>k&&!(old&&replacements.has(k)));
+  for(const k of keys)machineWords.add(k);
+  if(!keys.length)return;
+  const hits=keys.map(k=>setAt(terms,k));
+  for(const x of inputs){
+   if(rule.families&&!rule.families.includes(x.f))continue;
+   if(rule.representatives&&!rule.representatives.includes(x.representative))continue;
+   if(rule.keys&&!rule.keys.includes(x.key))continue;
+   if(rule.has&&!rule.has.every(p=>x.slots.includes(p)))continue;
+   if(rule.count&&x.slots.slice(0,4).filter(p=>p===rule.count[0]).length<rule.count[1])continue;
+   for(const rs of hits)rs.add(x.i);
+  }
+ }
+ for(const r of aliases.builds||[])apply(r,true);
+ for(const r of extraBuilds)apply(r,false);
  for(const {family,printed} of aliases.literalHeading||[]){
-  if(!familyMap.get(family)?.title.includes(printed))continue;
-  for(const x of inputs)if(x.f===family){add(termRows,flat(printed),x.i);add(termRows,flat(printed).replace(/[?？]$/,''),x.i)}
+  if(!familiesById.get(family)?.title.includes(printed))continue;
+  for(const x of inputs)if(x.f===family){add(terms,lex(printed),x.i);add(terms,flat(printed).replace(/[?？]$/,''),x.i)}
  }
- // Ranked figures can share a title but not a particular pair of weapons.
- // The WLT short name also names an FCS/blade: WWLT here means the two firearms.
- const counted=new Map();
- function doubled(key){
-  if(counted.has(key))return counted.get(key);
-  const m=/^(w|ダブル|両手)(.+)$/.exec(key);if(!m)return null;
-  const pset=m[2]==='wlt'?new Set(['IB-C03W1: WLT 011']):partTerms.get(m[2]);
-  if(!pset)return null;
-  const set=new Set();for(const x of inputs)if(x.slots.slice(0,m[1]==='両手'?2:4).filter(p=>pset.has(p)).length>=2)set.add(x.i);
-  counted.set(key,set);return set;
+ // Joined terms (including counted, possibly long product names) use a trie. Only add
+ // doubled forms of known names of weapon-slot parts; their memberships are filled lazily.
+ // Japanese single-character equipment terms such as 盾 / 帯 can be real compound tokens.
+ const prefixes=['w','ダブル','両手','両肩'];
+ const counted=new Map(),spec=new Map(),trie=new Map(),terminal=Symbol();
+ for(const [alias,ps] of partTerms){
+  if(![...ps].some(p=>weapons.has(p)))continue;
+  for(const prefix of prefixes){
+   const key=prefix+alias;
+   if(!terms.has(key))spec.set(key,{prefix,ps:alias==='wlt'?new Set(['IB-C03W1: WLT 011']):ps});
+  }
  }
- const exact=key=>termRows.get(key)||doubled(key)||cfgRows.get(key)||familyTitles.get(key)||null;
- function semantic(key){
-  let found=exact(key);if(found)return found;
-  for(const suffix of ['タイプ','型'])if(key.endsWith(suffix)&&key.length>suffix.length){found=exact(key.slice(0,-suffix.length));if(found)return found}
+ function doubled(k){
+  if(!spec.has(k))return null;
+  if(counted.has(k))return counted.get(k);
+  const {prefix,ps}=spec.get(k),a=prefix==='両肩'?2:0,b=prefix==='両手'?2:4;
+  const hits=new Set();
+  for(const x of inputs)if(x.slots.slice(a,b).filter(p=>ps.has(p)).length>=2)hits.add(x.i);
+  counted.set(k,hits);return hits;
+ }
+ function core(k){return terms.get(k)||doubled(k)||null}
+ for(const t of [...terms.keys(),...spec.keys()]){
+  if(t.length<2&&(!t||/^[a-z\d.]$/.test(t)))continue;
+  let node=trie;for(let i=0;i<t.length;i++){if(!node.has(t[i]))node.set(t[i],new Map());node=node.get(t[i])}node.set(terminal,t);
+ }
+ function compound(key){
+  if(key.length<2||key.length>128)return null;
+  // Longest fully recognized prefix, not arbitrary substrings. Do not split an unknown
+  // suffix or concatenate matches across different rows in one family.
+  const solution=new Array(key.length+1);solution[key.length]=[];
+  for(let i=key.length-1;i>=0;i--){
+   let node=trie;
+   for(let j=i;j<key.length&&(node=node.get(key[j]));j++){
+    const t=node.get(terminal);if(t&&solution[j+1])solution[i]=[t,...solution[j+1]];
+   }
+  }
+  return solution[0]?.length>1?solution[0].map(core):null;
+ }
+ const idPattern=/^(?:s\d+-)?\d+-\d+$/;
+ function atom(raw){
+  const exactRow=rowKeys.get(raw);
+  if(exactRow!==undefined)return [new Set([exactRow])];
+  const k=flat(raw);if(!k)return [empty];
+  let hit=core(k);if(hit)return [hit];
+  if(idPattern.test(raw))return [empty];
+  // Named, published labels remain reachable verbatim, including historical type names.
+  hit=configs.get(k)||titles.get(k);if(hit)return [hit];
+  let bits=compound(k);if(bits)return bits;
+  for(const suf of ['タイプ','型'])if(k.endsWith(suf)&&k.length>suf.length){
+   const stem=k.slice(0,-suf.length);
+   hit=core(stem)||configs.get(stem)||titles.get(stem);
+   if(hit)return [hit];bits=compound(stem);if(bits)return bits;
+  }
+  // Numbers match only registered aliases, never arbitrary pieces of a part number/row ID.
+  if(/^[\d.]+$/.test(k))return [empty];
+  // A longer, mistyped numeric model ID / timer cannot silently match a shorter one.
+  // Named local subfields still support ordinary incremental (partial-word) typing.
   return null;
  }
- // Known adjacent parts may be typed without spaces. Do not guess a reading for unknown text.
- const segmentTerms=[...termRows.keys()].filter(t=>t.length>=2).sort((a,b)=>b.length-a.length);
- const begin=new Map();for(const t of segmentTerms){const ch=t[0];if(!begin.has(ch))begin.set(ch,[]);begin.get(ch).push(t)}
- function compound(key){
-  if(key.length<4||key.length>64)return null;
-  const found=new Map([[key.length,[]]]);
-  for(let i=key.length-1;i>=0;i--){
-   const terms=begin.get(key[i])||[];
-   for(const t of terms){const next=i+t.length;if(key.startsWith(t,i)&&found.has(next)){found.set(i,[termRows.get(t),...found.get(next)]);break}}
-  }
-  const parts=found.get(0);return parts?.length>1?parts:null;
- }
- const empty=new Set();let previous=null,last=null;
+ let previous=null,last=null;
  function query(input){
-  const q=normal(input);if(q===previous)return last;
-  if(!q){last={all:true};previous=q;return last}
-  const exactRow=rowKeyIndex.get(q);
-  if(exactRow!==undefined){last={ids:new Set([exactRow]),families:new Set([inputs[exactRow].f]),openText:false};previous=q;return last}
-  if(/^(?:s\d+-)?\d+-\d+$/.test(q)&&!termRows.has(flat(q))){last={ids:empty,families:empty,openText:false};previous=q;return last}
-  const words=q.split(/\s+/).filter(Boolean), groups=[], unknown=[];
-  if(q.length>240){last={ids:empty,families:empty,openText:false};previous=q;return last}
-  for(let i=0;i<words.length;){
-   const rowToken=rowKeyIndex.get(words[i]);if(rowToken!==undefined){groups.push(new Set([rowToken]));i++;continue}
-   let found=null,used=1;
-   for(let j=Math.min(words.length,i+6);j>i;j--){found=semantic(flat(words.slice(i,j).join(' ')));if(found){used=j-i;break}}
-   if(found){groups.push(found);i+=used;continue}
-   const a=flat(words[i++]);if(!a){groups.push(empty);continue}
-   const subs=compound(a);if(subs){groups.push(...subs);continue}
-   if(/^\d+$/.test(a)){groups.push(empty);continue}
-   unknown.push(a);
+  const q=normal(input).replace(/(^|\s)#(s\d+-\d+-\d+|\d+-\d+)(?=$|\s)/g,'$1$2')
+   .replace(/(^|\s)(s\d+)\s+(\d+-\d+)(?=$|\s)/g,'$1$2-$3');
+  if(q===previous)return last;
+  const done=v=>(previous=q,last=v);
+  if(!q)return done({all:true});
+  if(q.length>240)return done({ids:empty,families:empty});
+  const groups=[],unknown=[];
+  // Spaces/plus signs separate requirements. Join spaces only in actual multi-word
+  // product names, or immediately after an explicit W/ダブル/両手/両肩 modifier.
+  // Never join two independent words into an unrelated illustrative family caption.
+  for(const section of q.split(/[+＋&,、，]+/)){
+   const words=section.trim().split(/\s+/).filter(Boolean);
+   for(let i=0;i<words.length;){
+    let resolved=false;
+    for(let j=Math.min(words.length,i+7);j>i+1;j--){
+     const joined=words.slice(i,j).join(' '),k=flat(joined);
+     const qualified=machineWords.has(k)&&(legWords.has(flat(words[i]))||legWords.has(flat(words[j-1])));
+     const prefix=prefixes.includes(words[i])&&(j===i+2||spacedNames.has(flat(words.slice(i+1,j).join(' '))));
+     if(!spacedNames.has(k)&&!qualified&&!prefix)continue;
+     const hit=atom(joined);
+     if(hit){groups.push(...hit);i=j;resolved=true;break}
+    }
+    if(resolved)continue;
+    const w=words[i++],hit=atom(w);
+    if(hit)groups.push(...hit);else unknown.push(flat(w));
+   }
   }
-  const ids=new Set(),families=new Set(),source=groups.length?[...groups].sort((a,b)=>a.size-b.size)[0]:inputs.map(x=>x.i);
-  for(const i of source){if(!groups.every(g=>g.has(i))||!unknown.every(u=>fields[i].some(x=>x.includes(u))))continue;ids.add(i);families.add(inputs[i].f)}
-  last={ids,families,openText:!groups.length&&unknown.length>0,unknown};previous=q;return last;
+  if(!groups.length&&!unknown.length)return done({ids:empty,families:empty});
+  const ids=new Set(),families=new Set();
+  let source=inputs.keys();if(groups.length)source=groups.reduce((a,b)=>a.size<=b.size?a:b);
+  for(const i of source){
+   if(!groups.every(g=>g.has(i))||!unknown.every(u=>fields[i].some(t=>t.includes(u))))continue;
+   ids.add(i);families.add(inputs[i].f);
+  }
+  return done({ids,families});
  }
- function rowMatches(v,input){const hit=query(input);return !!(hit.all||hit.ids.has(rowKeyIndex.get(normal(v.key))))}
- function familyMatches(b,input){const hit=query(input);if(hit.all||hit.families.has(b.index))return true;
-  return !!(hit.openText&&hit.unknown.every(w=>flat([b.title,b.category,b.rationale].join(' ')).includes(w)));
- }
- return {rowMatches,familyMatches,matchingKeys(input){return rows.filter(v=>rowMatches(v,input)).map(v=>v.key)}};
+ function rowMatches(row,text){const r=query(text);return !!(r.all||r.ids.has(rowKeys.get(normal(row.key))))}
+ function familyMatches(b,text){const r=query(text);return !!(r.all||r.families.has(b.index))}
+ return {rowMatches,familyMatches,matchingKeys(text){const r=query(text);return rows.filter((_,i)=>r.all||r.ids.has(i)).map(v=>v.key)}};
 }
 if(typeof module!=='undefined')module.exports={buildAssemblySearch};
-const assemblySearch=(typeof ASSEMBLY_ALIASES!=='undefined'&&typeof VARIANT_DATA!=='undefined')?buildAssemblySearch(VARIANT_DATA.variants,BUILDS,VARIANT_NAMES,SELECT_DATA,ASSEMBLY_ALIASES):null;
+const assemblySearch=(typeof ASSEMBLY_ALIASES!=='undefined'&&typeof VARIANT_DATA!=='undefined')
+ ?buildAssemblySearch(VARIANT_DATA.variants,BUILDS,VARIANT_NAMES,SELECT_DATA,ASSEMBLY_ALIASES,
+  typeof BUILD_ALIAS_RULES_V050==='undefined'?[]:BUILD_ALIAS_RULES_V050,
+  typeof PART_ALIAS_RULES_V050==='undefined'?{}:PART_ALIAS_RULES_V050):null;

@@ -99,7 +99,7 @@ function results(){
   const count=sections.reduce((n,s)=>n+s.items.length,0);
   $('shortlist').innerHTML=count?'<strong>'+count+'</strong> / '+eligible.length:'— / '+eligible.length;
   $('mobile-candidate-count').textContent=count?'('+count+')':'';
-  const groupName={main:'近接で攻める',noShield:'近接で攻める',wave:'斬撃波',reserve:'盾を優先'};
+  const groupName={main:'近接で攻める',noShield:'近接で攻める',wave:'赤月光',reserve:'盾を優先'};
   $('results').innerHTML=sections.map(({tier,items})=>((sections.length>1||tier==='reserve')?'<h3 class="intent-heading">'+esc(groupName[tier])+'</h3>':'')+items.map(({b,m})=>{
    shownIntentMatches.set(b.index,tier);
    const label=m.intent?.label,copy=label||shapeInfo(b.research.tactics).name;

@@ -7,7 +7,7 @@ const MeleeIntent=(()=>{
   ['wave','5-4 22-1 22-2'],['intercept','39-1 39-2 42-1 42-2 42-3 44-1 44-3'],
   ['reserve','50-1'],['movement','80-1'],['unclear','13-1 18-1']
  ]) for(const key of keys.split(' ')) roles.set(key,kind);
- const jp={initiate:'二刀で仕掛ける',finisher:'近接で追撃',wave:'斬撃波',intercept:'ヨーヨーで迎撃',reserve:'近接は切り札'};
+ const jp={initiate:'二刀で仕掛ける',finisher:'近接で追撃',wave:'赤月光で追撃',intercept:'ヨーヨーで迎撃',reserve:'近接は切り札'};
  function read(history){
   let shield=null,melee=null;
   for(const h of history) if(!h.skipped){
