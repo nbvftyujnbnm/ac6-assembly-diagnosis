@@ -62,10 +62,12 @@ const LearningGuide=(()=>{
     if(x.stage!==value)continue;
     const url=external(x.url,x.medium);if(!url||seen.has(url))continue;seen.add(url);
     const li=element('li'),a=addLink(url,'');a.className='guide-link';a.dataset.guideStage=value;a.dataset.guideMedium=x.medium;
-    if(x.medium==='video')a.append(element('span','guide-type guide-video-type','動画'));
+    if(x.medium==='video')a.append(element('span','guide-type guide-video-type',x.instructional?'解説動画':'動画'));
+    if(x.videoDate)a.append(element('span','guide-type guide-video-type',x.videoDate));
     a.append(element('span','guide-name',x.title));
     if(kind==='family'&&x.scope==='variant'&&x.variantLabel)a.append(element('span','guide-type',x.variantLabel));
     if(kind==='variant'&&x.verifiedAcrossSeasons?.[v.key])a.append(element('span','guide-type','同構成 · '+x.verifiedAcrossSeasons[v.key]));
+    else if(x.topic==='technique')a.append(element('span','guide-type','共通技術'));
     else if(kind==='variant'&&x.scope==='family')a.append(element('span','guide-type','同系統'));
     a.append(element('span','guide-learn',x.learn));li.append(a);ul.append(li);
    }
