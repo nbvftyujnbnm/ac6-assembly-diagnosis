@@ -54,7 +54,6 @@ function renderVDetail(v){
  const movementRecords=(SELECT_DATA.families[canonicalFamily(v)]?.variantDifferences||[]).filter(x=>x.variantKeys.includes(v.key));
  const movementNotes=movementRecords.map(x=>PLAYER_COPY[x.id]).filter(Boolean);
  if(VARIANT_PLAY[v.key])movementNotes.push({play:VARIANT_PLAY[v.key]});
- const guideLinks=upperDetail.links(v.key,movementRecords.flatMap(x=>x.sources||[]).filter(x=>x.url&&!x.url.includes('note.com/td155/')));
  const movementHtml=movementNotes.length?'<details class="movement-detail"><summary>立ち回り</summary>'+movementNotes.map(x=>'<p>'+esc(x.play)+'</p>').join('')+'</details>':'';
  const keys={AP:'AP',displayDefense:'総合防御',AttitudeStability:'姿勢安定',boostSpeed:'速度'};
  const ocrDiffs=Object.entries(v.observedOCRCheck||{}).filter(([k,x])=>x.ocr!==x.calculated);
@@ -67,7 +66,7 @@ function renderVDetail(v){
  const raw=' <details class="assembly-values"><summary>組立性能</summary><div class="vmetrics">'+rawAxes.filter(([k])=>Number.isFinite(physical?.[k])).map(([k,n])=>'<div><small>'+esc(n)+'</small><b>'+vf(physical[k])+'</b></div>').join('')+'</div><p class="muted">EN復帰時間（計算）：'+SELECT_DATA.individual[v.key].support.redDelayModels.map(vf).join(' / ')+' 秒</p>'+ (diffs.length?'<p class="low">画像表示との差：'+diffs.map(([k,o])=>esc(k+' '+o.observed+' / 計算 '+o.calculated)).join('、')+'</p>':'')+'</details>';
  $('vdetail').innerHTML='<div class="panelhead"><h2>'+esc(vFamilyTitle(v))+'<small class="variant-heading">'+esc(vVariantName(v))+'</small></h2><button id="close-vdetail">'+(vOriginFamily===null?'閉じる':'系統に戻る')+'</button></div>'+'<div class="variant-atglance">'+[['AP',observed?.AP,''],['姿勢安定',observed?.AttitudeStability,''],['通常B',observed?.boostSpeed,''],['満タンQB',vvalue(v,'QBCount'),'回'],...(Number.isFinite(vvalue(v,'Hover'))?[['ホバー',vvalue(v,'Hover'),'']]:Number.isFinite(vvalue(v,'TankGround'))?[['地走',vvalue(v,'TankGround'),'']]:[])].map(([label,value,unit])=>'<div><small>'+esc(label)+'</small><b>'+vf(value)+(unit?' <small>'+esc(unit)+'</small>':'')+'</b></div>').join('')+'</div><div class="vslots">'+slots+'</div>'+movementHtml+'<h3>戦闘性能</h3>'+stats+
  raw+tagDetails(tagIndex.rowTags.get(v.key))+
- '<section class="variant-links">'+VROWS.filter(x=>canonicalFamily(x)===canonicalFamily(v)&&JSON.stringify(x.slots.map(y=>y.choices))===JSON.stringify(v.slots.map(y=>y.choices))).map(x=>'<p><b>'+esc(vSource(x)+' #'+x.variant)+'</b>　<a href="'+esc(x.article)+'" target="_blank" rel="noopener">元記事</a>　<a href="'+esc(x.image)+'" target="_blank" rel="noopener">元画像</a></p>').join('')+(guideLinks.length?'<ul>'+guideLinks.map(x=>'<li><a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.title||x.url)+'</a></li>').join('')+'</ul>':'')+'</section>';
+ '<section class="variant-links"></section>';
 
  const weaponView=document.createElement('details');weaponView.className='weapon-detail';
  const fmt=(val)=>val===undefined||val===null?'—':Array.isArray(val)?val.map(x=>vf(x)).join(' × '):vf(val);

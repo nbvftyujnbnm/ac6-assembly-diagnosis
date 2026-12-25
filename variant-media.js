@@ -58,25 +58,14 @@ const AssemblyMedia = (() => {
     });
     return d;
   }
-  function videos(items,kind){
-    const seen=new Set(),keep=[];
-    for(const item of items||[]){const u=valid(item?.url,'video');if(!u||!item?.title||seen.has(u))continue;seen.add(u); keep.push([item,u]);}
-    if(!keep.length)return null;
-    const d=el('details','assembly-video'),s=el('summary','',kind==='family'?'系統の参考動画':'参考動画'),ul=el('ul','video-links');
-    for(const [item,u] of keep){const li=el('li'),a=link(u,item.title);li.append(a);
-      // Explicit related entries are curated per key; no fallback to the family list here.
-      if(item.scope==='related')li.append(el('span','video-qualification','同系統'));
-      ul.append(li);
-    }d.append(s,ul);return d;
-  }
   function attach(dialog,v,kind){
     if(!v)return;
+    LearningGuide.attach(dialog,v,kind);
     const p=dialog.querySelector('[data-detail-page="overview"]');if(!p)return;
     p.querySelector(':scope > .assembly-media')?.remove();
-    const wrap=el('section','assembly-media');wrap.setAttribute('aria-label','機体画像・参考動画');wrap.dataset.mediaVariant=v.key;
-    const m=typeof VARIANT_MEDIA==='undefined'?{}:VARIANT_MEDIA;
-    const pics=photo(v,kind),movie=videos(kind==='family'?m.byFamily?.[String(canonicalFamily(v))]:m.byKey?.[v.key],kind);
-    if(pics)wrap.append(pics);if(movie)wrap.append(movie);if(!wrap.children.length)return;
+    const wrap=el('section','assembly-media');wrap.setAttribute('aria-label','機体画像');wrap.dataset.mediaVariant=v.key;
+    const pics=photo(v,kind);
+    if(!pics)return;wrap.append(pics);
     const anchor=kind==='family'?p.querySelector(':scope > .overview-brief'):p.querySelector(':scope > .variant-atglance');
     if(anchor)anchor.after(wrap);else p.prepend(wrap);
   }

@@ -535,3 +535,25 @@ dialog.assembly-lightbox::backdrop{background:rgb(0 0 0 / .80)}
 .assembly-lightbox .large-surface:focus-visible{outline-offset:-2px}
 .assembly-lightbox .large-surface .large-photo{margin:0}
 .assembly-lightbox .large-surface[data-native=true] .large-photo{width:auto;max-width:none;height:auto;max-height:none}
+
+/* A short reading path; longer titles stay inside the dialogue on small screens. */
+.learning-path,.guide-stage,.guide-list{min-width:0}
+.guide-stage+.guide-stage{margin-top:1rem}
+.guide-stage h3{font-size:.85rem;color:var(--muted);margin:0 0 .2rem;letter-spacing:.03em}
+.guide-list{margin:0;padding:0;list-style:none}
+.guide-list li{margin:0;min-width:0}
+.guide-link{display:block;min-height:44px;padding:.3rem 0 .5rem;text-decoration:none;overflow-wrap:anywhere;word-break:normal;border-bottom:1px solid var(--line)}
+.guide-link:hover .guide-name,.guide-link:focus-visible .guide-name{text-decoration:underline}
+.guide-name{font-weight:650;color:var(--text);line-height:1.5}
+.guide-learn{display:block;color:var(--muted);font-size:.875rem;line-height:1.5;margin-top:.12rem}
+.guide-type{font-size:.75rem;font-weight:500;color:var(--muted);margin-inline-start:.45rem}
+.guide-origin{margin-top:1rem}
+.guide-origin summary{font-size:.875rem}
+.guide-origin a{display:inline-block;min-height:44px;align-content:center;margin-right:.8rem}
+.guide-family{display:block;margin-top:.8rem;min-height:44px}
+.guide-link:focus-visible,.guide-origin a:focus-visible,.guide-family:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+@media(max-width:420px){.guide-stage+.guide-stage{margin-top:.8rem}.guide-link{padding:.24rem 0 .42rem}}
+.guide-records{margin-top:1rem}.guide-records summary{font-size:.875rem}.guide-records ul{margin-top:.4rem}
+.guide-list .guide-link{position:relative;padding-inline-end:1.35rem}
+.guide-list .guide-link::after{content:"↗";content:"↗" / "";position:absolute;inset-inline-end:1px;top:.3rem;color:var(--muted);font-size:.92rem;line-height:1.5}
+.guide-video-type{display:inline-block;white-space:nowrap;margin-inline:0 .45rem}.guide-type:not(.guide-video-type){display:inline-block;max-width:100%}

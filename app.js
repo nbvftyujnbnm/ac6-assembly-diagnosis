@@ -195,13 +195,6 @@ function renderDetail(scroll){
  const matching=tagBrowsing?VARIANT_DATA.variants.filter(v=>canonicalFamily(v)===b.index&&vrelevant(v)):plotMatches?.length?plotMatches:null;
  const matchKeys=matching?new Set(matching.map(v=>v.key)):null;
  const m=$('diagnose').hidden?null:fit(matchKeys?{...b,includeHistorical:true,research:{...r,variants:r.variants.filter(v=>matchKeys.has(v.key))}}:b,style,skills,current().w),individualFit=intentNow().active||style.slice(TACTICAL_N).some((v,i)=>valid(v)&&!(i===0&&v===2))||skills.some(v=>valid(v)&&v>0);
- const sourceList=[...b.sources.map(url=>({url,title:'td155 掲載アセン',type:'まとめ'})),...(r.sources||[]).map(x=>typeof x==='string'?{url:x,title:'参考資料'}:x)];
- const uniqueSources=[...new Map(sourceList.filter(x=>x.url&&/^https?:\/\//.test(x.url)).map(x=>[x.url,x])).values()];
- const sortedSources=uniqueSources.sort((a,b)=>Number(!!a.type?.includes('掲載'))-Number(!!b.type?.includes('掲載')));
- const sourceLink=x=>'<li><a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.title||x.url)+'</a></li>';
- const sourceHtml=sortedSources.slice(0,8).map(sourceLink).join('');
- const moreSources=sortedSources.length>8?'<details><summary>その他の資料</summary><ul>'+sortedSources.slice(8).map(sourceLink).join('')+'</ul></details>':'';
- const pilots=(r.userResearch?.pilots||[]).filter(p=>p.name&&/^https?:\/\//.test(p.url||'')).map(p=>'<li><a href="'+esc(p.url)+'" target="_blank" rel="noopener">'+esc(p.name)+'</a></li>').join('');
  const formatMetric=(m,v)=>Number.isFinite(v)?v.toLocaleString('ja-JP',{maximumFractionDigits:3})+(m.unit?' '+m.unit:''):'—';
  const rangeRows=PM.filter((x,i)=>r.bounds[i]!==null).map(x=>{const i=PM.indexOf(x),bounds=r.bounds[i],lo=formatMetric(x,bounds[0]),hi=formatMetric(x,bounds[1]),val=m?.variant.raw[i];
  return '<div class="metric-range"><span title="'+esc(x.desc)+'">'+esc(x.label)+'</span><b>'+(Number.isFinite(val)?esc(formatMetric(x,val))+(lo!==hi?' <small class="muted">'+esc('範囲 '+lo+'〜'+hi)+'</small>':''):esc(lo===hi?lo:lo+'〜'+hi))+'</b></div>'}).join('');
@@ -221,7 +214,7 @@ function renderDetail(scroll){
  variantDifferenceHtml+
  '<details><summary>類似アセン</summary>'+neighbors(b).map(({x})=>'<button class="listrow" data-build="'+x.index+'"><span>'+esc(x.title)+'</span></button>').join('')+'</details>'+
  tagDetails(tagIndex.familyTags.get(b.index),r.allBinaryOptions||r.binaryOptions)+
- '<details><summary>参考資料</summary><ul>'+sourceHtml+'</ul>'+moreSources+(pilots?'<details><summary>使用記録</summary><ul>'+pilots+'</ul></details>':'')+'</details>';
+ '<details><summary>参考資料</summary></details>';
  const variants=matching||VARIANT_DATA.variants.filter(v=>canonicalFamily(v)===b.index&&($('diagnose').hidden||!hasNumeric(diagnoseRanges)||eligibleNumericVariants(b).some(x=>x.key===v.key)));
  if(variants.length){
   const visible=groupConfigurations(variants),visibleKeys=new Set(variants.map(v=>v.key));
