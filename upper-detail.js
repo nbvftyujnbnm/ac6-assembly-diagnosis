@@ -55,8 +55,8 @@ const upperDetail = (() => {
       const overview = dialog.querySelector('[data-detail-page="overview"]');
       if (overview) {
         const note = element('p', 'variant-play', play);
-        const slots = overview.querySelector('.vslots');
-        if (slots) slots.before(note); else overview.prepend(note);
+        const numbers = overview.querySelector('.variant-atglance');
+        if (numbers) numbers.before(note); else overview.append(note);
       }
     }
     if (!special && !profile.some(rated)) return;

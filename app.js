@@ -208,9 +208,9 @@ function renderDetail(scroll){
  const brief=r.overview;
  const briefHtml=brief?'<dl class="overview-brief"><div><dt>コンセプト</dt><dd class="concept">'+esc(brief.concept)+'</dd></div>'+(brief.play?'<div><dt>基本の立ち回り</dt><dd>'+esc(brief.play)+'</dd></div>':'')+'</dl>':'<p>'+esc(r.summary)+'</p>';
  $('detail').hidden=false;
- $('detail').innerHTML='<div class="panelhead"><h2>'+esc(b.title)+'</h2><button id="closeDetail">閉じる</button></div>'+briefHtml+
+ $('detail').innerHTML='<div class="panelhead"><h2>'+esc(b.title)+'</h2><button id="closeDetail">閉じる</button></div>'+
+ '<div class="pick-radar">'+radar(RADAR_OVERVIEW.axes,pickProfile)+'</div>'+briefHtml+
  (m?'<div class="fit-summary"><b>'+(m.intent?.hideScore?esc(m.intent.label):'適合度 '+interval(m.score,m.upper))+'</b> <button id="best-variant">'+(m.intent?.hideScore?'この型を見る':individualFit?'適合個体':'代表個体')+'</button></div>':'')+
- '<div class="pick-radar">'+radar(RADAR_OVERVIEW.axes,pickProfile)+'</div>'+
  '<details class="evaluation-detail"><summary>評価</summary><div class="split-metrics">'+dims(TACTIC,r.tactics)+'</div><details><summary>簡易評価の基準</summary><dl>'+RADAR_OVERVIEW.axes.map(([label,desc])=>'<dt>'+esc(label)+'</dt><dd>'+esc(desc)+'</dd>').join('')+'</dl></details></details>'+
  '<details class="number-detail"><summary>数値</summary><div class="split-metrics">'+rangeRows+'</div></details>'+
  variantDifferenceHtml+
